@@ -40,7 +40,11 @@ jobs:
       - run: swift test -c release
       - run: python3 Scripts/check_symbols.py .build
       - name: Build for iOS
-        run: >
-          xcodebuild build -quiet -scheme Columnar -configuration Release -destination "generic/platform=iOS"
-          -derivedDataPath "$RUNNER_TEMP/ios" CODE_SIGNING_ALLOWED=NO
+        run: |
+          # Xcode names the scheme after the package or the product, depending on the number of products.
+          xcodebuild -list -json > "$RUNNER_TEMP/schemes.json"
+          cat "$RUNNER_TEMP/schemes.json"
+          scheme=$(python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); names = (d.get("workspace") or d["project"])["schemes"]; print(next(n for n in ("Swift-Columnar-Package", "Swift-Columnar", "Columnar") if n in names))' "$RUNNER_TEMP/schemes.json")
+          xcodebuild build -quiet -scheme "$scheme" -configuration Release -destination "generic/platform=iOS" \
+            -derivedDataPath "$RUNNER_TEMP/ios" CODE_SIGNING_ALLOWED=NO
       - run: python3 Scripts/check_symbols.py "$RUNNER_TEMP/ios"
