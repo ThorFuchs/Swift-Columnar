@@ -31,6 +31,9 @@ let package = Package(
                 // DuckDB's debug checks don't compile in every configuration, and they are slow.
                 .define("NDEBUG"),
                 .define("DUCKDB_BUILD_LIBRARY"),
+                // DuckDB hides the function that registers its extensions. Xcode links each target into one object
+                // first, and Swift wouldn't find a hidden function there.
+                .define("DUCKDB_STATIC_EXTENSION_LOADER_API", to: ""),
                 .define("DUCKDB_EXTENSION_CORE_FUNCTIONS_LINKED", to: "1"),
                 .define("DUCKDB_EXTENSION_PARQUET_LINKED", to: "1")
             ]
