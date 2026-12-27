@@ -76,8 +76,8 @@ import Testing
     /// The device's time zone must not change a result, whether or not the trait is on.
     @Test func instantsPrintInUTC() async throws {
         let engine = try ColumnarEngine()
-        let result = try await engine.query("SELECT '2026-07-01 12:00:00+00'::TIMESTAMPTZ::VARCHAR, current_setting('TimeZone')")
-        #expect(result.row(0).first == .text("2026-07-01 12:00:00+00"))
+        let result = try await engine.query("SELECT '2026-07-01 12:00:00+00'::TIMESTAMPTZ::VARCHAR")
+        #expect(result.row(0) == [.text("2026-07-01 12:00:00+00")])
         #expect(await reason { try await engine.query("SET TimeZone = 'Europe/Berlin'") } != nil)
     }
 }
