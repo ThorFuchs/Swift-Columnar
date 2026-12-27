@@ -15,7 +15,9 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 TARGET = ROOT / "Sources/CDuckDB"
-EXTENSIONS = ["core_functions", "parquet"]
+BUILT_IN = ["core_functions", "parquet"]
+# Each of these belongs to a package trait. Its units are empty unless the trait is on.
+OPTIONAL = ["json", "icu"]
 # The loader is called by the Swift code. The static initializer would be lost when the package is archived.
 OMITTED = "static_extension_autoregister.cpp"
 
@@ -39,7 +41,8 @@ def main():
     sys.path.insert(0, str(checkout / "scripts"))
     import package_build
     sources, includes, _ = package_build.build_package(
-        str(TARGET / "duckdb"), EXTENSIONS, folder_name="duckdb", builtin_httplib=False, extension_load=False)
+        str(TARGET / "duckdb"), BUILT_IN + OPTIONAL, folder_name="duckdb", default_linked_extensions=BUILT_IN,
+        builtin_httplib=False, extension_load=False)
 
     # Each unit includes one source file, so that the manifest names a folder instead of 400 files.
     count = 0
@@ -53,7 +56,12 @@ def main():
         unit = "_".join(relative.parts[1:]).replace(".cpp", "").replace(".cc", "") + ".cpp"
         if (TARGET / "units" / unit).exists():
             sys.exit(f"two units named {unit}")
-        (TARGET / "units" / unit).write_text(f'#include "../{relative.as_posix()}"\n')
+        text = f'#include "../{relative.as_posix()}"\n'
+        # DuckDB combines some files into one named ub_extension_<name>_<folder>.cpp.
+        for name in OPTIONAL:
+            if unit.removeprefix("ub_").startswith(f"extension_{name}_"):
+                text = f"#if DUCKDB_EXTENSION_{name.upper()}_LINKED\n{text}#endif\n"
+        (TARGET / "units" / unit).write_text(text)
         count += 1
 
     shutil.rmtree(TARGET / "duckdb/third_party/jemalloc", ignore_errors=True)
