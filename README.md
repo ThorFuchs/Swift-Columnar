@@ -64,7 +64,9 @@ JSON columns arrive as text. With `ICU` the engine's own time zone is UTC, not t
 same result everywhere. Name another zone in the statement.
 
 `SQLite` uses the SQLite library of the system, on Linux from `libsqlite3-dev`. It opens every database for reading only,
-and only in the engine's folders. Write app data with a package such as Swift-SQLite, which can stay open meanwhile:
+and only in the engine's folders. A database with a
+write-ahead log gets its `-wal` and `-shm` files if they are missing. Write app data with a package such as Swift-SQLite,
+which can stay open meanwhile:
 
 ```swift
 try await engine.query("ATTACH '\(dataFolder)/app.db' AS app (TYPE sqlite)")
