@@ -15,20 +15,28 @@ concurrency:
 # Compiling DuckDB takes most of the time, so every job builds one configuration only.
 jobs:
   linux:
-    name: Linux / Swift 6.4
+    name: Linux / Swift 6.4 / ${{ matrix.traits }}
+    strategy:
+      fail-fast: false
+      matrix:
+        traits: [defaults, "JSON,ICU,SQLite"]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     container: swift:6.4.2-noble
     steps:
-      - run: apt-get update -q && apt-get install -qy --no-install-recommends python3
+      - run: apt-get update -q && apt-get install -qy --no-install-recommends python3 libsqlite3-dev
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: swift test -c release
+      - run: swift test -c release ${{ matrix.traits != 'defaults' && format('--traits {0}', matrix.traits) || '' }}
       - run: python3 Scripts/check_symbols.py .build
 
   apple:
-    name: Apple platforms / Xcode 27.2
+    name: Apple platforms / Xcode 27.2 / ${{ matrix.traits }}
+    strategy:
+      fail-fast: false
+      matrix:
+        traits: [defaults, "JSON,ICU,SQLite"]
     runs-on: xcode-27
     timeout-minutes: 45
     env:
@@ -37,14 +45,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: swift test -c release
+      - run: swift test -c release ${{ matrix.traits != 'defaults' && format('--traits {0}', matrix.traits) || '' }}
       - run: python3 Scripts/check_symbols.py .build
-      - name: Build for iOS
-        run: |
-          # Xcode names the scheme after the package or the product, depending on the number of products.
-          xcodebuild -list -json > "$RUNNER_TEMP/schemes.json"
-          cat "$RUNNER_TEMP/schemes.json"
-          scheme=$(python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); names = (d.get("workspace") or d["project"])["schemes"]; print(next(n for n in ("Swift-Columnar-Package", "Swift-Columnar", "Columnar") if n in names))' "$RUNNER_TEMP/schemes.json")
-          xcodebuild build -quiet -scheme "$scheme" -configuration Release -destination "generic/platform=iOS" \
-            -derivedDataPath "$RUNNER_TEMP/ios" CODE_SIGNING_ALLOWED=NO
+      - name: Build a consumer for iOS
+        working-directory: Scripts/consumer
+        env:
+          COLUMNAR_TRAITS: ${{ matrix.traits }}
+        run: >-
+          xcodebuild build -quiet -scheme Consumer -configuration Release -destination "generic/platform=iOS"
+          -derivedDataPath "$RUNNER_TEMP/ios" CODE_SIGNING_ALLOWED=NO
       - run: python3 Scripts/check_symbols.py "$RUNNER_TEMP/ios"

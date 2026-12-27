@@ -7,6 +7,18 @@
 #define DUCKDB_EXTENSION_PARQUET_LINKED 1
 #endif
 
+#ifndef DUCKDB_EXTENSION_JSON_LINKED
+#define DUCKDB_EXTENSION_JSON_LINKED 0
+#endif
+
+#ifndef DUCKDB_EXTENSION_ICU_LINKED
+#define DUCKDB_EXTENSION_ICU_LINKED 0
+#endif
+
+#ifndef DUCKDB_EXTENSION_SQLITE_SCANNER_LINKED
+#define DUCKDB_EXTENSION_SQLITE_SCANNER_LINKED 0
+#endif
+
 #include "duckdb/main/extension/extension_loader.hpp"
 #include "duckdb_static_extension.h"
 
@@ -76,6 +88,105 @@ int32_t duckdb_extension_parquet_describe(duckdb_extension_descriptor *descripto
 #endif
 #endif
 
+#if DUCKDB_EXTENSION_JSON_LINKED
+#ifndef EXT_VERSION_JSON
+#define EXT_VERSION_JSON ""
+#endif
+// Generated from extension/loader/extension_describe.c.in. Do not edit.
+// Describes the json extension to duckdb_register_static_extension.
+
+#include "duckdb_static_extension.h"
+
+extern "C" void json_duckdb_cpp_init(duckdb::ExtensionLoader &loader);
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+int32_t duckdb_extension_json_describe(duckdb_extension_descriptor *descriptor) {
+	if (descriptor->version < 1) {
+		descriptor->set_error(descriptor, "extension json needs descriptor layout 1");
+		return 1;
+	}
+	descriptor->version = 1;
+	descriptor->name = "json";
+	descriptor->extension_version = EXT_VERSION_JSON;
+	descriptor->api_version = "v2.0.1";
+	descriptor->entry_cpp = (void (*)(void))json_duckdb_cpp_init;
+	return 0;
+}
+
+#ifdef __cplusplus
+}
+#endif
+#endif
+
+#if DUCKDB_EXTENSION_ICU_LINKED
+#ifndef EXT_VERSION_ICU
+#define EXT_VERSION_ICU ""
+#endif
+// Generated from extension/loader/extension_describe.c.in. Do not edit.
+// Describes the icu extension to duckdb_register_static_extension.
+
+#include "duckdb_static_extension.h"
+
+extern "C" void icu_duckdb_cpp_init(duckdb::ExtensionLoader &loader);
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+int32_t duckdb_extension_icu_describe(duckdb_extension_descriptor *descriptor) {
+	if (descriptor->version < 1) {
+		descriptor->set_error(descriptor, "extension icu needs descriptor layout 1");
+		return 1;
+	}
+	descriptor->version = 1;
+	descriptor->name = "icu";
+	descriptor->extension_version = EXT_VERSION_ICU;
+	descriptor->api_version = "v2.0.1";
+	descriptor->entry_cpp = (void (*)(void))icu_duckdb_cpp_init;
+	return 0;
+}
+
+#ifdef __cplusplus
+}
+#endif
+#endif
+
+#if DUCKDB_EXTENSION_SQLITE_SCANNER_LINKED
+#ifndef EXT_VERSION_SQLITE_SCANNER
+#define EXT_VERSION_SQLITE_SCANNER ""
+#endif
+// Generated from extension/loader/extension_describe.c.in. Do not edit.
+// Describes the sqlite_scanner extension to duckdb_register_static_extension.
+
+#include "duckdb_static_extension.h"
+
+extern "C" void sqlite_scanner_duckdb_cpp_init(duckdb::ExtensionLoader &loader);
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+int32_t duckdb_extension_sqlite_scanner_describe(duckdb_extension_descriptor *descriptor) {
+	if (descriptor->version < 1) {
+		descriptor->set_error(descriptor, "extension sqlite_scanner needs descriptor layout 1");
+		return 1;
+	}
+	descriptor->version = 1;
+	descriptor->name = "sqlite_scanner";
+	descriptor->extension_version = EXT_VERSION_SQLITE_SCANNER;
+	descriptor->api_version = "v2.0.1";
+	descriptor->entry_cpp = (void (*)(void))sqlite_scanner_duckdb_cpp_init;
+	return 0;
+}
+
+#ifdef __cplusplus
+}
+#endif
+#endif
+
 #ifndef DUCKDB_STATIC_EXTENSION_LOADER_API
 #if defined(__GNUC__) || defined(__clang__)
 #define DUCKDB_STATIC_EXTENSION_LOADER_API __attribute__((visibility("hidden")))
@@ -93,6 +204,21 @@ extern "C" DUCKDB_STATIC_EXTENSION_LOADER_API int32_t duckdb_register_static_ext
 #endif
 #if DUCKDB_EXTENSION_PARQUET_LINKED
 	if (duckdb_register_static_extension(duckdb_extension_parquet_describe) != 0) {
+		result = 1;
+	}
+#endif
+#if DUCKDB_EXTENSION_JSON_LINKED
+	if (duckdb_register_static_extension(duckdb_extension_json_describe) != 0) {
+		result = 1;
+	}
+#endif
+#if DUCKDB_EXTENSION_ICU_LINKED
+	if (duckdb_register_static_extension(duckdb_extension_icu_describe) != 0) {
+		result = 1;
+	}
+#endif
+#if DUCKDB_EXTENSION_SQLITE_SCANNER_LINKED
+	if (duckdb_register_static_extension(duckdb_extension_sqlite_scanner_describe) != 0) {
 		result = 1;
 	}
 #endif

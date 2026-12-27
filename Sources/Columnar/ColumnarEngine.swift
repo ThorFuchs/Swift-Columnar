@@ -112,6 +112,10 @@ private final class Session {
             "SET temp_directory = \(quoted(configuration.temporaryFolder ?? ""))",
             "SET allowed_directories = [\(configuration.folders.map(quoted).joined(separator: ", "))]"
         ]
+        #if ICU
+        // Otherwise the device's time zone would decide how an instant is cast to a day or a text.
+        settings.append("SET TimeZone = 'UTC'")
+        #endif
         if let threads = configuration.threads { settings.append("SET threads = \(threads)") }
         // These come last: the first forbids changing the folders, the second forbids changing anything.
         settings += ["SET enable_external_access = false", "SET lock_configuration = true"]
@@ -217,6 +221,9 @@ private final class Session {
         case "Parser Error", "Syntax Error", "Binder Error", "Catalog Error", "Parameter Not Resolved Error":
             .invalidStatement
         case "Permission Error": .notPermitted
+        // The SQLite reader passes on SQLite's own words when a statement would write or attach a file.
+        case "Invalid Error" where message.contains("attempt to write a readonly database") || message.contains("not authorized"):
+            .notPermitted
         case "Out of Memory Error": .outOfMemory
         case "IO Error": .file
         case "Conversion Error", "Out of Range Error": .value
