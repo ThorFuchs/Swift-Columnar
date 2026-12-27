@@ -48,19 +48,28 @@ try await engine.writeParquet("SELECT * FROM read_csv(?)", [.text(dataFolder + "
 
 ## Traits
 
-Both are off by default, and code for a trait that is off isn't compiled.
+They are off by default, and code for a trait that is off isn't compiled.
 
 | Trait | Adds | Size |
 |---|---|---|
 | `JSON` | `read_json`, `COPY … (FORMAT json)` and DuckDB's JSON functions | about 1 MB |
 | `ICU` | Time zones such as `timezone('Europe/Berlin', instant)` and sorting with `COLLATE de` | about 2 MB |
+| `SQLite` | Reading SQLite databases with `ATTACH … (TYPE sqlite)` or `sqlite_scan` | about 1 MB |
 
 ```swift
-.package(url: "https://github.com/ThorFuchs/Swift-Columnar.git", branch: "main", traits: ["JSON", "ICU"])
+.package(url: "https://github.com/ThorFuchs/Swift-Columnar.git", branch: "main", traits: ["JSON", "ICU", "SQLite"])
 ```
 
 JSON columns arrive as text. With `ICU` the engine's own time zone is UTC, not the device's, so that a query gives the
 same result everywhere. Name another zone in the statement.
+
+`SQLite` uses the SQLite library of the system, on Linux from `libsqlite3-dev`. It opens every database for reading only,
+and only in the engine's folders. Write app data with a package such as Swift-SQLite, which can stay open meanwhile:
+
+```swift
+try await engine.query("ATTACH '\(dataFolder)/app.db' AS app (TYPE sqlite)")
+let totals = try await engine.query("SELECT region, sum(amount) FROM app.sales GROUP BY region")
+```
 
 ## Install
 
@@ -77,9 +86,12 @@ Debug builds compile DuckDB without optimization, so measure in release builds.
 
 ```sh
 git clone --depth 1 --branch v2.0.1 https://github.com/duckdb/duckdb.git /tmp/duckdb
-python3 Scripts/vendor_duckdb.py /tmp/duckdb
+git clone https://github.com/duckdb/duckdb-sqlite.git /tmp/duckdb-sqlite
+git -C /tmp/duckdb-sqlite checkout <GIT_TAG in /tmp/duckdb/.github/config/extensions/sqlite_scanner.cmake>
+git -C /tmp/duckdb-sqlite submodule update --init database-connector
+python3 Scripts/vendor_duckdb.py /tmp/duckdb /tmp/duckdb-sqlite
 swift test -c release
-swift test -c release --traits JSON,ICU
+swift test -c release --traits JSON,ICU,SQLite
 python3 Scripts/check_symbols.py .build
 ```
 

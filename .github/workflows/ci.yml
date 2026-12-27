@@ -19,16 +19,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        traits: [defaults, "JSON,ICU"]
+        traits: [defaults, "JSON,ICU,SQLite"]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     container: swift:6.4.2-noble
     steps:
-      - run: apt-get update -q && apt-get install -qy --no-install-recommends python3
+      - run: apt-get update -q && apt-get install -qy --no-install-recommends python3 libsqlite3-dev
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: swift test -c release --traits ${{ matrix.traits }}
+      - run: swift test -c release ${{ matrix.traits != 'defaults' && format('--traits {0}', matrix.traits) || '' }}
       - run: python3 Scripts/check_symbols.py .build
 
   apple:
@@ -36,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        traits: [defaults, "JSON,ICU"]
+        traits: [defaults, "JSON,ICU,SQLite"]
     runs-on: xcode-27
     timeout-minutes: 45
     env:
@@ -45,7 +45,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: swift test -c release --traits ${{ matrix.traits }}
+      - run: swift test -c release ${{ matrix.traits != 'defaults' && format('--traits {0}', matrix.traits) || '' }}
       - run: python3 Scripts/check_symbols.py .build
       - name: Build a consumer for iOS
         working-directory: Scripts/consumer

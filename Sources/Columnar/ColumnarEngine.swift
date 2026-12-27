@@ -221,6 +221,9 @@ private final class Session {
         case "Parser Error", "Syntax Error", "Binder Error", "Catalog Error", "Parameter Not Resolved Error":
             .invalidStatement
         case "Permission Error": .notPermitted
+        // The SQLite reader passes on SQLite's own words when a statement would write or attach a file.
+        case "Invalid Error" where message.contains("attempt to write a readonly database") || message.contains("not authorized"):
+            .notPermitted
         case "Out of Memory Error": .outOfMemory
         case "IO Error": .file
         case "Conversion Error", "Out of Range Error": .value

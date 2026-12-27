@@ -6,6 +6,8 @@ import PackageDescription
 let duckDBHeaders = [
     "src/include", "extension/core_functions/include", "extension/parquet/include",
     "extension/json/include", "extension/icu/include", "extension/icu/collation/include", "extension/icu/datetime/include",
+    "extension/sqlite_scanner/include", "extension/sqlite_scanner/sqlite",
+    "extension/sqlite_scanner/database-connector/src/include",
     "third_party/concurrentqueue", "third_party/fast_float", "third_party/fastpforlib",
     "third_party/fmt/include", "third_party/fsst", "third_party/httplib", "third_party/hyperloglog",
     "third_party/jaro_winkler", "third_party/jaro_winkler/details", "third_party/lz4",
@@ -24,14 +26,15 @@ let package = Package(
     products: [.library(name: "Columnar", targets: ["Columnar"])],
     traits: [
         .trait(name: "JSON", description: "Reads and writes JSON files and adds DuckDB's JSON functions."),
-        .trait(name: "ICU", description: "Adds time zones and collations for sorting by language.")
+        .trait(name: "ICU", description: "Adds time zones and collations for sorting by language."),
+        .trait(name: "SQLite", description: "Reads SQLite databases with the system's SQLite library.")
     ],
     targets: [
         .target(name: "Columnar", dependencies: ["CDuckDB"], resources: [.copy("PrivacyInfo.xcprivacy")]),
         .target(
             name: "CDuckDB",
             exclude: ["VERSION", "UNICODE-LICENSE", "duckdb"],
-            sources: ["units"],
+            sources: ["units", "shim"],
             cxxSettings: duckDBHeaders.map { .headerSearchPath("duckdb/\($0)") } + [
                 // DuckDB's debug checks don't compile in every configuration, and they are slow.
                 .define("NDEBUG"),
@@ -42,8 +45,10 @@ let package = Package(
                 .define("DUCKDB_EXTENSION_CORE_FUNCTIONS_LINKED", to: "1"),
                 .define("DUCKDB_EXTENSION_PARQUET_LINKED", to: "1"),
                 .define("DUCKDB_EXTENSION_JSON_LINKED", to: "1", .when(traits: ["JSON"])),
-                .define("DUCKDB_EXTENSION_ICU_LINKED", to: "1", .when(traits: ["ICU"]))
-            ]
+                .define("DUCKDB_EXTENSION_ICU_LINKED", to: "1", .when(traits: ["ICU"])),
+                .define("DUCKDB_EXTENSION_SQLITE_SCANNER_LINKED", to: "1", .when(traits: ["SQLite"]))
+            ],
+            linkerSettings: [.linkedLibrary("sqlite3", .when(traits: ["SQLite"]))]
         ),
         .testTarget(name: "ColumnarTests", dependencies: ["Columnar"])
     ],
