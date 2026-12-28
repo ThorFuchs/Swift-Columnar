@@ -34,6 +34,9 @@ try await engine.writeParquet("SELECT * FROM read_csv(?)", [.text(dataFolder + "
 - **No surprises in size.** A result with more rows than allowed fails instead of being cut off. DuckDB uses at most
   512 MB for data unless you choose another limit.
 - **Cancellation.** Cancelling the task stops the statement.
+- **Reading while something long runs.** One engine runs its statements one after another. `ColumnarEngine(sharing: engine)`
+  adds a connection to the same database, with the same tables, folders and limits. Its statements don't wait for the
+  first engine's.
 
 ## Datasets with revisions
 

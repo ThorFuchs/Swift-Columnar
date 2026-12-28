@@ -8,7 +8,8 @@ import Foundation
 /// The engine keeps no database file. Tables created in it live in memory until it's released. It reads and writes
 /// files only in the folders it was given, never uses the network and can't load extensions.
 ///
-/// Statements of one engine run one after another, on its own queue. DuckDB uses several threads for each.
+/// Statements of one engine run one after another, on its own queue. DuckDB uses several threads for each. To read while
+/// a long statement runs, make a second engine with ``init(sharing:)``.
 public actor ColumnarEngine {
     /// What an engine may use. A statement can't change these limits.
     public struct Configuration: Hashable, Sendable {
@@ -34,14 +35,34 @@ public actor ColumnarEngine {
     public static var duckDBVersion: String { String(cString: duckdb_library_version()) }
 
     private let queue = EngineQueue()
+    private let database: Database
     private let session: Session
     let folders: [String]
 
     public nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
 
     public init(_ configuration: Configuration = Configuration()) throws(ColumnarError) {
-        session = try Session(configuration)
+        database = try Database()
+        session = try Session(database)
+        try session.apply(configuration)
         folders = configuration.folders
+    }
+
+    /// Makes an engine with a connection of its own to the database of another engine. Their statements run at the same
+    /// time.
+    ///
+    /// ```swift
+    /// let pages = try ColumnarEngine(sharing: engine)
+    /// async let total = engine.query("SELECT region, sum(amount) FROM sales GROUP BY region")
+    /// let page = try await pages.query("SELECT * FROM sales LIMIT 200")   // doesn't wait for the total
+    /// ```
+    ///
+    /// Both have the same tables, folders and limits, and share the memory limit and the threads. Temporary tables and
+    /// open transactions belong to one engine. The database lives until the last engine is released.
+    public init(sharing engine: ColumnarEngine) throws(ColumnarError) {
+        database = engine.database
+        session = try Session(database)
+        folders = engine.folders
     }
 
     /// Runs one statement and returns its complete result.
@@ -91,23 +112,46 @@ func quoted(_ text: String) -> String {
     "'" + text.replacingOccurrences(of: "'", with: "''") + "'"
 }
 
-/// One in-memory database with one connection. Only the engine's queue uses it.
-private final class Session {
-    private var database: duckdb_database?
-    private var connection: duckdb_connection?
+/// One in-memory database, which closes with its last session.
+///
+/// The handle never changes, and DuckDB lets several threads connect with it.
+private final class Database: @unchecked Sendable {
+    let handle: duckdb_database?
 
     /// Registering is process-wide, so it happens once.
     private static let extensionsRegistered = duckdb_register_static_extensions() == 0
 
-    init(_ configuration: ColumnarEngine.Configuration) throws(ColumnarError) {
+    init() throws(ColumnarError) {
         guard Self.extensionsRegistered else { throw .startFailed(message: "The Parquet reader couldn't be registered") }
+        var opened: duckdb_database?
+        guard duckdb_open(nil, &opened) == DuckDBSuccess else { throw .startFailed(message: "DuckDB didn't open") }
+        handle = opened
+    }
+
+    deinit {
+        var closing = handle
+        duckdb_close(&closing)
+    }
+}
+
+/// One connection. Only the engine's queue uses it.
+private final class Session {
+    private let database: Database
+    private var connection: duckdb_connection?
+
+    init(_ database: Database) throws(ColumnarError) {
+        self.database = database
+        guard duckdb_connect(database.handle, &connection) == DuckDBSuccess else {
+            throw .startFailed(message: "DuckDB didn't connect")
+        }
+    }
+
+    /// Sets and locks the limits, which hold for every session of the database.
+    func apply(_ configuration: ColumnarEngine.Configuration) throws(ColumnarError) {
         let paths = configuration.folders + (configuration.temporaryFolder.map { [$0] } ?? [])
         guard paths.allSatisfy({ $0.hasPrefix("/") }) else { throw .startFailed(message: "A folder isn't an absolute path") }
         guard configuration.memoryLimitInBytes > 0, configuration.threads.map({ $0 > 0 }) ?? true else {
             throw .startFailed(message: "The memory limit and the number of threads must be positive")
-        }
-        guard duckdb_open(nil, &database) == DuckDBSuccess, duckdb_connect(database, &connection) == DuckDBSuccess else {
-            throw .startFailed(message: "DuckDB didn't open")
         }
         var settings = [
             "SET memory_limit = '\(configuration.memoryLimitInBytes)B'",
@@ -116,7 +160,8 @@ private final class Session {
         ]
         #if ICU
         // Otherwise the device's time zone would decide how an instant is cast to a day or a text.
-        settings.append("SET TimeZone = 'UTC'")
+        // GLOBAL, because this setting would otherwise hold for this session only.
+        settings.append("SET GLOBAL TimeZone = 'UTC'")
         #endif
         if let threads = configuration.threads { settings.append("SET threads = \(threads)") }
         // These come last: the first forbids changing the folders, the second forbids changing anything.
@@ -132,7 +177,6 @@ private final class Session {
 
     deinit {
         duckdb_disconnect(&connection)
-        duckdb_close(&database)
     }
 
     func run(_ sql: String, _ parameters: [ColumnarValue], maximumRows: Int) throws(ColumnarError) -> ColumnarResult {
