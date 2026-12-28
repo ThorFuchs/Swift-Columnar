@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+Until 1.0, a new minor version (0.2.0) can change the API. Patch versions (0.1.1) don't.
+
+## 0.1.0
+
+The first tagged version.
 
 - `ColumnarEngine` runs SQL over Parquet and CSV files with DuckDB 2.0.1 and writes Parquet files.
 - `ColumnarEngine(sharing:)` makes a second connection to an engine's database, so a long statement doesn't hold up others.

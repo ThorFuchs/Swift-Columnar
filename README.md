@@ -3,7 +3,7 @@
 Query Parquet files and large tables from Swift, inside your app. A thin package around
 [DuckDB](https://duckdb.org) 2.0.1 for macOS, iOS and Linux.
 
-**Experimental.** There is no release yet, and the API can change.
+**Before 1.0.** A new minor version can change the API, see the [changelog](CHANGELOG.md).
 
 ```swift
 import Columnar
@@ -91,7 +91,7 @@ They are off by default, and code for a trait that is off isn't compiled.
 | `SQLite` | Reading SQLite databases with `ATTACH … (TYPE sqlite)` or `sqlite_scan` | about 1 MB |
 
 ```swift
-.package(url: "https://github.com/ThorFuchs/Swift-Columnar.git", branch: "main", traits: ["JSON", "ICU", "SQLite"])
+.package(url: "https://github.com/ThorFuchs/Swift-Columnar.git", from: "0.1.0", traits: ["JSON", "ICU", "SQLite"])
 ```
 
 JSON columns arrive as text. With `ICU` the engine's own time zone is UTC, not the device's, so that a query gives the
@@ -110,7 +110,7 @@ let totals = try await engine.query("SELECT region, sum(amount) FROM app.sales G
 ## Install
 
 ```swift
-.package(url: "https://github.com/ThorFuchs/Swift-Columnar.git", branch: "main")
+.package(url: "https://github.com/ThorFuchs/Swift-Columnar.git", from: "0.1.0")
 ```
 
 It needs Swift 6.2, macOS 15 or iOS 18. The package compiles DuckDB from source. The first build takes several
