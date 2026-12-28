@@ -35,6 +35,37 @@ try await engine.writeParquet("SELECT * FROM read_csv(?)", [.text(dataFolder + "
   512 MB for data unless you choose another limit.
 - **Cancellation.** Cancelling the task stops the statement.
 
+## Datasets with revisions
+
+A dataset is a folder of Parquet files that grows with every feed. Each change publishes a new revision, and a query
+always sees exactly one of them, never a half-finished update.
+
+```swift
+let sales = dataFolder + "/sales"
+let current = try await engine.revision(of: sales)   // nil for a new dataset
+
+let next = try await engine.publish([
+    .put("2026-12", sql: "SELECT * FROM read_csv(?)", parameters: [.text(feed)]),
+    .remove("2023-12")
+], to: sales, after: current)
+
+let total = try await engine.query("SELECT sum(amount) FROM \(next.sql)")
+```
+
+- **Parts have names.** Publishing `2026-12` again replaces that month instead of doubling it. The other files are taken
+  over and not copied.
+- **All or nothing.** If a query fails, the task is cancelled or the process ends, the current revision stays. A part with
+  other columns than the rest is refused.
+- **No lost updates.** If someone else published after `current`, the call fails with `.conflict`. Read the newest revision
+  and try again.
+- **Earlier revisions stay** until you call `removeRevisions(of:keepingNewest:)`. It also deletes what an interrupted call
+  left behind. A statement that still uses a removed revision fails.
+- **Damage is an error.** Missing files and wrong sizes are found when a revision is opened, changed contents with
+  `verify(_:)`.
+
+The folder belongs to the dataset, so keep no other files in it. It needs a file system with hard links and file locks,
+such as APFS or ext4. Network folders and synced folders such as iCloud Drive aren't supported.
+
 ## What it can't do
 
 - **It reads and writes only in the folders you name.** A statement can't change that, the memory limit or any other

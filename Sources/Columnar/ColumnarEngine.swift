@@ -35,11 +35,13 @@ public actor ColumnarEngine {
 
     private let queue = EngineQueue()
     private let session: Session
+    let folders: [String]
 
     public nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
 
     public init(_ configuration: Configuration = Configuration()) throws(ColumnarError) {
         session = try Session(configuration)
+        folders = configuration.folders
     }
 
     /// Runs one statement and returns its complete result.
@@ -85,7 +87,7 @@ private final class EngineQueue: SerialExecutor {
     }
 }
 
-private func quoted(_ text: String) -> String {
+func quoted(_ text: String) -> String {
     "'" + text.replacingOccurrences(of: "'", with: "''") + "'"
 }
 
