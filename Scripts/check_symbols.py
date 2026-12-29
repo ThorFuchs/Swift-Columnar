@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Checks that the compiled DuckDB sources can neither load code nor open a network connection.
+"""Checks that the compiled DuckDB sources can neither load code nor open a network connection,
+and that exit() destroys none of their objects while other threads still use them.
 
     python3 Scripts/check_symbols.py <build folder>
 """
@@ -8,7 +9,7 @@ import subprocess
 import sys
 
 FORBIDDEN = {"dlopen", "dlsym", "socket", "connect", "getaddrinfo", "gethostbyname", "fork", "execve", "execvp",
-             "posix_spawn", "system", "popen"}
+             "posix_spawn", "system", "popen", "atexit", "__cxa_atexit"}
 
 objects = [p for p in pathlib.Path(sys.argv[1]).rglob("*.o") if any(part.startswith("CDuckDB") for part in p.parts)]
 if len(objects) < 300:
