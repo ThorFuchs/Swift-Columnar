@@ -42,6 +42,24 @@ import Testing
         #expect(try await second.query("SELECT n FROM t").row(0) == [.integer(42)])
     }
 
+    #if os(macOS) || os(Linux)
+    // exit() used to destroy DuckDB's global objects while the statements were using them. The crash was a matter of
+    // timing, so this often passed without the fix. Scripts/check_symbols.py proves that no such object is left.
+    @Test(arguments: [1, 5, 20, 60]) func theProcessCanEndWhileStatementsRun(milliseconds: Int) async {
+        await #expect(processExitsWith: .success) { [milliseconds] in
+            let engine = try ColumnarEngine()
+            for _ in 0..<8 {
+                let other = try ColumnarEngine(sharing: engine)
+                Task.detached {
+                    while true { try await other.query("SELECT i AS \"order\" FROM range(1000) t(i) ORDER BY \"order\" DESC LIMIT 1") }
+                }
+            }
+            try await Task.sleep(for: .milliseconds(milliseconds))
+            exit(EXIT_SUCCESS)
+        }
+    }
+    #endif
+
     @Test func theLimitsHoldForBoth() async throws {
         try await withFolder { folder, _ in
             let first = try ColumnarEngine(.init(folders: [folder], memoryLimitInBytes: 48 << 20, threads: 2))

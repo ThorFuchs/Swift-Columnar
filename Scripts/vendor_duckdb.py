@@ -11,6 +11,7 @@ DuckDB's own packaging script picks the files. Two of its options matter here: t
 neither the code that installs and loads extensions nor the HTTP client. The sources aren't patched.
 The SQLite reader has its own repository, and DuckDB names the commit that fits a release.
 """
+import itertools
 import os
 import pathlib
 import re
@@ -35,6 +36,10 @@ source_files = sorted(glob.glob(root + "*.cpp") + glob.glob(root + "storage/*.cp
 """
 # The loader is called by the Swift code. The static initializer would be lost when the package is archived.
 OMITTED = "static_extension_autoregister.cpp"
+# exit() destroys global C++ objects while other threads may still run a statement, which crashes the process.
+# DuckDB's are never destroyed instead. Objects of a thread have to be, or a thread that ends would leak memory.
+KEPT = ("#pragma clang attribute push([[clang::no_destroy]], apply_to = variable(is_global))\n",
+        "#pragma clang attribute pop\n")
 
 
 def add_sqlite_reader(duckdb, reader, destination):
@@ -53,6 +58,24 @@ def add_sqlite_reader(duckdb, reader, destination):
     shutil.copytree(reader / "database-connector/src", target / "database-connector/src")
     (target / "sqlite_scanner_config.py").write_text(SQLITE_CONFIG)
     return commit
+
+
+def unit_text(relative):
+    """The unit for a source file. Files with thread_local objects are left out of KEPT, which can't tell them apart."""
+    parts = [relative]
+    if relative.name.startswith("ub_"):
+        parts = [pathlib.Path("duckdb") / name
+                 for name in re.findall(r'^#include "(.+)"', (TARGET / relative).read_text(), re.MULTILINE)]
+    def has_thread_objects(part):
+        return re.search(r"^[^/\n]*\bthread_local\b", (TARGET / part).read_text(), re.MULTILINE) is not None
+
+    if not any(map(has_thread_objects, parts)):
+        parts = [relative]
+    text = ""
+    for own, group in itertools.groupby(parts, has_thread_objects):
+        includes = "".join(f'#include "../{part.as_posix()}"\n' for part in group)
+        text += includes if own else KEPT[0] + includes + KEPT[1]
+    return text
 
 
 def main():
@@ -94,7 +117,7 @@ def vendor(checkout, reader, combined):
         unit = "_".join(relative.parts[1:]).replace(".cpp", "").replace(".cc", "") + ".cpp"
         if (TARGET / "units" / unit).exists():
             sys.exit(f"two units named {unit}")
-        text = f'#include "../{relative.as_posix()}"\n'
+        text = unit_text(relative)
         # DuckDB combines some files into one named ub_extension_<name>_<folder>.cpp.
         for name in OPTIONAL:
             if unit.removeprefix("ub_").startswith(f"extension_{name}_"):

@@ -2,6 +2,11 @@
 
 Until 1.0, a new minor version (0.2.0) can change the API. Patch versions (0.1.1) don't.
 
+## 0.1.1
+
+- A process that ends while a statement still runs no longer crashes. `exit()`, which quitting an app calls too, destroyed
+  DuckDB's global objects while other threads were using them. They now stay until the process is gone.
+
 ## 0.1.0
 
 The first tagged version.
